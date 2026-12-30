@@ -67,24 +67,39 @@ the PGN's size, more than these files. An index can live in a separate file if s
 Maia-1 asks for `pgn-extract`. Maia-2 decompresses each month to disk, scans it line by line for results to
 find game boundaries, parses it with python-chess and builds each tensor in Python.
 
-The prototype produced the same training examples as Maia-2's own code: 109,101 positions from 55,676 games, using
-the filters and quotas of its published configuration. Board planes, moves, ratings and results were identical.
-The side information differed in 122 positions because of a bug in Maia-2.
+`python/examples/maia2_data.py` produces the same batches as Maia-2's own code: 109,101 positions from 55,676 games,
+using the filters and quotas of its published configuration. Every value is identical except the side information of
+122 positions, where Maia-2 has [a bug](https://github.com/CSSLab/maia2/issues/23). `maia2_check.py` repeats the test.
 
-| One core | |
+| One CPU core | |
 |---|---|
-| Maia-2: boundaries, PGN, tensors | 0.2 + 40.5 + 10.0 = 50.7 s |
-| Prototype: filters, tensors | 0.07 s |
+| Maia-2: PGN, tensors | 40.6 + 10.6 = 51.2 s |
+| chesstensors: filters, positions, tensors | 0.4 s |
+| Converting the PGN, once, on 16 threads | 0.5 s |
 
-**Read this with care.** Most of the gain is Rust replacing Python. A fast Rust PGN parser alone would take about
-0.4 s, so the format accounts for a factor of about 6. Converting the PGN, done once, is not included. No training
-run was measured: the effect on total time depends on whether the GPU is waiting for data.
+**Most of the gain is Rust replacing Python.** A Rust PGN parser alone would take about 0.4 s to read the games. What
+the format adds is that this cost is paid once, not in every epoch and experiment.
+
+**Faster loading only helps when the GPU is waiting.** Training the 23M-parameter Maia-2 model on an M4 Max GPU
+(batches of 1024):
+
+| | Positions per second |
+|---|---|
+| GPU alone, repeating one batch | 3,700 |
+| Training from chesstensors | 3,600 |
+| chesstensors, batches still packed, 8 threads | 5,400,000 |
+| Maia-2's pipeline, per CPU core | 2,100 |
+
+On this machine two cores running Maia-2's pipeline would keep the GPU busy, so training would not be faster. A GPU
+ten times faster would need some eighteen cores, and a server with several GPUs many more. That is arithmetic, not a
+measurement: nothing has been tried on CUDA.
 
 ## Tested so far
 
 Exact mode returned identical bytes, and packing the exported PGN again gave an identical file, for: Lichess 2013-01;
 a sample of Lichess 2026-11; Lichess Chess960 2013-12; 1,209 chapters of public Lichess studies, with about 10,000
 variations; and the test files of pgn-extract. In the prototype, moves matched python-chess in 1,500 of 1,500 games.
+The positions given to Python are tested against python-chess, Chess960 and promotions included.
 
 Not tested: a full month, big-endian machines, Windows. Nobody has written a second reader from the specification.
 
@@ -94,10 +109,9 @@ Its features are a reference for the tool. Its code is GPL-3 and is not used, co
 
 ## Next
 
-1. Python package with a PyTorch dataset, using Maia-2 as the worked example.
+1. The same training comparison on a CUDA machine, over a full month of Lichess.
 2. Search: tags, position, material, opening line, duplicates, with AND, OR and NOT.
-3. A full month of Lichess, and a real training run with both pipelines.
-4. Diagrams, and export to Parquet or Arrow.
+3. Diagrams, and export to Parquet or Arrow.
 
 ## Sources
 

@@ -6,6 +6,7 @@ pub mod fields;
 pub mod file;
 pub mod moves;
 pub mod pgn;
+pub mod positions;
 mod wire;
 
 pub use fields::{Date, Game, Item, MATE, Value};

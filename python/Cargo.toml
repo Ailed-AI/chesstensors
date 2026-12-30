@@ -1,0 +1,18 @@
+[package]
+name = "chesstensors-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+doctest = false
+test = false
+
+[dependencies]
+chesstensors = { path = ".." }
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py310"] }

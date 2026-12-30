@@ -182,3 +182,17 @@ fn damage_is_detected_and_cut_files_recovered() {
     }
     fs::remove_file(p).unwrap();
 }
+
+#[test]
+fn compressed_input_is_recognised() {
+    let text = "1. e4 *\n\n1. d4 *\n\n";
+    let plain = zstd::encode_all(text.as_bytes(), 1).unwrap();
+    // pzstd puts a skippable frame before each frame.
+    let mut pzstd = vec![0x50, 0x2A, 0x4D, 0x18, 4, 0, 0, 0, 9, 9, 9, 9];
+    pzstd.extend(&plain);
+    let p = path("compressed");
+    for bytes in [text.as_bytes().to_vec(), plain, pzstd] {
+        assert_eq!(pgn::pack(pgn::input(std::io::Cursor::new(bytes)).unwrap(), &p, false, |_, _| {}).unwrap(), (2, 0));
+    }
+    fs::remove_file(p).unwrap();
+}

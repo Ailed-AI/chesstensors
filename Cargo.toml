@@ -12,3 +12,7 @@ categories = ["encoding", "science"]
 cozy-chess = "0.3"
 rayon = "1"
 zstd = "0.13"
+
+[workspace]
+members = ["python"]
+default-members = ["."]

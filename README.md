@@ -39,6 +39,8 @@ fn main() -> chesstensors::Result<()> {
 }
 ```
 
+For Python, with NumPy arrays and a PyTorch dataset, see [python/](python/README.md).
+
 ## Size
 
 | | PGN | `zstd -19` | chesstensors | chesstensors `--exact` |
@@ -51,9 +53,9 @@ Packing 172,683 games from a Lichess `.pgn.zst` takes 1.2 s and 570 MB of memory
 ## Status
 
 Works: PGN and `.pgn.zst` input, comments, nested variations, clocks, evaluations, Chess960, custom
-positions, appending, recovery of interrupted files.
+positions, appending, recovery of interrupted files, Python package with PyTorch support.
 
-Not yet: Python package, search commands, diagrams with impossible positions (such as boards without
+Not yet: search commands, diagrams with impossible positions (such as boards without
 kings), other variants. See [the design notes](docs/DESIGN.md) and [the format](docs/SPEC.md).
 
 ## License

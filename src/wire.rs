@@ -172,6 +172,17 @@ impl Texts {
             Some(ids) => (ids[game] as usize).checked_sub(1).map(|k| self.entry(k)),
         }
     }
+    /// For each game the position of its text in [`Texts::values`], or `None`.
+    pub fn codes(&self) -> Vec<Option<usize>> {
+        match &self.ids {
+            None => (0..self.ends.len()).map(Some).collect(),
+            Some(ids) => ids.iter().map(|i| (*i as usize).checked_sub(1)).collect(),
+        }
+    }
+    /// The stored strings. Mostly distinct, but not always.
+    pub fn values(&self) -> impl Iterator<Item = &str> {
+        (0..self.ends.len()).map(|k| self.entry(k))
+    }
     /// Games whose text passes `test`, which runs once per distinct string.
     pub fn matching(&self, test: impl Fn(&str) -> bool) -> Vec<usize> {
         let hit: Vec<bool> = (0..self.ends.len()).map(|k| test(self.entry(k))).collect();

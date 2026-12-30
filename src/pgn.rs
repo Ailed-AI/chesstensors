@@ -3,10 +3,12 @@
 use crate::fields::{Date, Kind, MATE, kind_of};
 use crate::{Error, Game, Item, Move, Result, Value};
 use cozy_chess::{Board, Color, Move as Legal, Piece, Square, util};
+use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
-use std::io::BufRead;
+use std::io::{BufRead, BufReader, BufWriter, Read};
+use std::path::Path;
 
 // ---------------------------------------------------------------- splitting
 
@@ -177,7 +179,7 @@ fn legal(b: &Board, m: Move) -> Option<Legal> {
     let l = Legal { from: Square::index(m.from() as usize), to: Square::index(m.to() as usize), promotion };
     (b.is_legal(l) && store(b, l) == m).then_some(l)
 }
-fn play(b: &Board, m: Move) -> Result<Board> {
+pub(crate) fn play(b: &Board, m: Move) -> Result<Board> {
     let bad = || Error::Invalid(format!("illegal move {}{}", Square::index(m.from() as usize), Square::index(m.to() as usize)));
     if m == Move::NULL {
         return b.null_move().ok_or_else(bad);
@@ -792,4 +794,64 @@ pub fn export(g: &Game) -> Result<Vec<u8>> {
         Some(s) => Ok(s.clone()),
         None => to_pgn(g).map(String::into_bytes),
     }
+}
+
+// ---------------------------------------------------------------- whole files
+
+/// Opens a PGN file, decompressing it if it is zstd.
+pub fn open(path: impl AsRef<Path>) -> Result<Box<dyn BufRead>> {
+    input(std::fs::File::open(path)?)
+}
+/// Buffers a PGN stream, decompressing it if it is zstd.
+pub fn input(from: impl Read + 'static) -> Result<Box<dyn BufRead>> {
+    let mut f = BufReader::with_capacity(1 << 20, from);
+    // Either a zstd frame or a skippable one: Lichess compresses with pzstd, whose files start with the latter.
+    if matches!(f.fill_buf()?, [0x28, 0xB5, 0x2F, 0xFD, ..] | [0x50..=0x5F, 0x2A, 0x4D, 0x18, ..]) {
+        return Ok(Box::new(BufReader::with_capacity(1 << 20, zstd::Decoder::with_buffer(f)?)));
+    }
+    Ok(Box::new(f))
+}
+
+/// Raw games parsed per round; bounds memory use.
+const BATCH: usize = 32768;
+
+/// Converts PGN into a file, which appears under its name only when complete. Returns how many games were read and
+/// how many could not be. `report` gets the line and reason of each of these; with `exact` their text is kept.
+pub fn pack(from: impl BufRead, to: impl AsRef<Path>, exact: bool, mut report: impl FnMut(u64, &Error)) -> Result<(u64, u64)> {
+    let mut temporary = to.as_ref().as_os_str().to_owned();
+    temporary.push(".partial");
+    let mut w = crate::Writer::new(BufWriter::with_capacity(1 << 20, std::fs::File::create(&temporary)?))?;
+    let mut games = RawGames::new(from);
+    let (mut good, mut bad) = (0, 0);
+    loop {
+        let raw = games.by_ref().take(BATCH).collect::<std::io::Result<Vec<_>>>()?;
+        if raw.is_empty() {
+            break;
+        }
+        for (raw, game) in raw
+            .into_par_iter()
+            .map(|r| {
+                let g = parse(&r.bytes, exact);
+                (r, g)
+            })
+            .collect::<Vec<_>>()
+        {
+            match game {
+                Ok(g) => {
+                    good += 1;
+                    w.push(g)?;
+                }
+                Err(e) => {
+                    bad += 1;
+                    report(raw.line, &e);
+                    if exact {
+                        w.push(unreadable(raw.bytes, &e))?;
+                    }
+                }
+            }
+        }
+    }
+    w.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+    std::fs::rename(&temporary, to)?;
+    Ok((good, bad))
 }

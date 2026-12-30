@@ -1,7 +1,7 @@
-use chesstensors::{Error, Game, Reader, Result, Writer, pgn};
+use chesstensors::{Error, Reader, Result, pgn};
 use rayon::prelude::*;
 use std::fs::File;
-use std::io::{BufRead, BufReader, BufWriter, Read, Write, stdin, stdout};
+use std::io::{Write, stdin, stdout};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -15,51 +15,15 @@ Compact, typed, seekable storage for chess games.
 --exact keeps the original bytes of games that would not come back identical.
 Games that cannot be read are reported and skipped, and the exit code is 2.";
 
-/// Raw games parsed per round; bounds memory use.
-const BATCH: usize = 32768;
-
-fn input(path: &str) -> Result<Box<dyn BufRead>> {
-    let f: Box<dyn Read> = if path == "-" { Box::new(stdin()) } else { Box::new(File::open(path)?) };
-    let mut f = BufReader::with_capacity(1 << 20, f);
-    if f.fill_buf()?.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) || path.ends_with(".zst") {
-        return Ok(Box::new(BufReader::with_capacity(1 << 20, zstd::Decoder::with_buffer(f)?)));
-    }
-    Ok(Box::new(f))
-}
-
 fn pack(from: &str, to: &str, exact: bool) -> Result<bool> {
-    let temporary = format!("{to}.partial");
-    let mut w = Writer::new(BufWriter::with_capacity(1 << 20, File::create(&temporary)?))?;
-    let mut games = pgn::RawGames::new(input(from)?);
-    let (mut good, mut bad) = (0u64, 0u64);
-    loop {
-        let raw = games.by_ref().take(BATCH).collect::<std::io::Result<Vec<_>>>()?;
-        if raw.is_empty() {
-            break;
+    let input = if from == "-" { pgn::input(stdin())? } else { pgn::open(from)? };
+    let mut shown = 0;
+    let (good, bad) = pgn::pack(input, to, exact, |line, e| {
+        shown += 1;
+        if shown <= 10 {
+            eprintln!("line {line}: {e}");
         }
-        #[allow(clippy::type_complexity)]
-        let parsed: Vec<(u64, std::result::Result<Game, (Error, Vec<u8>)>)> =
-            raw.into_par_iter().map(|r| (r.line, pgn::parse(&r.bytes, exact).map_err(|e| (e, r.bytes)))).collect();
-        for (line, game) in parsed {
-            match game {
-                Ok(g) => {
-                    good += 1;
-                    w.push(g)?;
-                }
-                Err((e, bytes)) => {
-                    bad += 1;
-                    if bad <= 10 {
-                        eprintln!("line {line}: {e}");
-                    }
-                    if exact {
-                        w.push(pgn::unreadable(bytes, &e))?;
-                    }
-                }
-            }
-        }
-    }
-    w.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()?;
-    std::fs::rename(&temporary, to)?;
+    })?;
     eprintln!("{good} games packed, {bad} unreadable{}", if bad > 0 && exact { " (original text kept)" } else { "" });
     Ok(bad == 0)
 }

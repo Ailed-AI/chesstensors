@@ -1,0 +1,20 @@
+[build-system]
+requires = ["maturin>=1.10,<2"]
+build-backend = "maturin"
+
+[project]
+name = "chesstensors"
+dynamic = ["version"]
+description = "Chess games as arrays, ready for training"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+keywords = ["chess", "pgn", "dataset", "pytorch"]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+torch = ["torch>=2.1"]
+
+[tool.maturin]
+module-name = "chesstensors._native"
