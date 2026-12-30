@@ -1,0 +1,184 @@
+use chesstensors::{Error, Game, Item, Reader, Value, Writer, pgn};
+use std::fs;
+
+fn raw(text: &str) -> Vec<Vec<u8>> {
+    pgn::RawGames::new(text.as_bytes()).map(|g| g.unwrap().bytes).collect()
+}
+fn one(text: &str) -> Game {
+    pgn::parse(text.as_bytes(), false).unwrap()
+}
+fn path(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("chesstensors-{}-{name}", std::process::id()))
+}
+fn sorted(mut g: Game) -> Game {
+    g.fields.sort_by(|a, b| a.0.cmp(&b.0));
+    g
+}
+fn stored(name: &str, games: &[Game]) -> Vec<Game> {
+    let p = path(name);
+    let mut w = Writer::new(fs::File::create(&p).unwrap()).unwrap();
+    games.iter().for_each(|g| w.push(g.clone()).unwrap());
+    w.finish().unwrap();
+    let r = Reader::open(&p).unwrap();
+    assert_eq!(r.games(), games.len() as u64);
+    let all = (0..r.blocks().len()).flat_map(|i| r.block(i).games().unwrap()).collect();
+    fs::remove_file(p).unwrap();
+    all
+}
+
+const ANNOTATED: &str = r#"[Event "A \"quoted\" \\ name"]
+[White "Ñandú"]
+[UTCDate "2024.02.29"]
+[UTCTime "23:59:59"]
+[TimeControl "180+2"]
+[WhiteElo "1500"]
+[BlackElo "?"]
+[Mystery "kept"]
+
+{ before } 1. e4 { [%eval 0.17] [%clk 0:03:00] } 1... c5 $1 $14 { good [%clk 0:02:59.5] }
+(1... e5 2. Nf3 (2. f4 exf4 { deep }) 2... Nc6) (1... e6) 2. Nf3?! { [%eval #-3] } 2... d6 1/2-1/2
+"#;
+
+#[test]
+fn annotations_survive_storage_and_pgn() {
+    let g = one(ANNOTATED);
+    assert_eq!(g.text("event"), Some(r#"A "quoted" \ name"#));
+    assert_eq!((g.int("start_time"), g.int("time.base"), g.int("result")), (Some(1709251199), Some(180), Some(3)));
+    assert_eq!(g.get("black.rating"), None);
+    assert_eq!(g.text("pgn.Mystery"), Some("kept"));
+    assert_eq!(g.clock, [Some(180_000), Some(179_500), None, None]);
+    assert_eq!(g.eval, [Some(17), None, Some(3 - chesstensors::MATE), None]);
+    assert_eq!(g.notes.iter().filter(|n| matches!(n, Item::Open)).count(), 3);
+    pgn::check_legal(&g).unwrap();
+    assert_eq!(sorted(stored("notes", &[one("1. d4 *"), g.clone()]).remove(1)), sorted(g.clone()));
+    assert_eq!(sorted(one(&pgn::to_pgn(&g).unwrap())), sorted(g));
+}
+
+#[test]
+fn boundaries_are_not_guessed() {
+    // A tag-like line inside a comment is text...
+    assert_eq!(raw("[Event \"A\"]\n\n1. e4 {note\n\n[Event \"fake\"]\n\nmore} e5 *\n\n[Event \"B\"]\n\n1. d4 *\n").len(), 2);
+    // ...but a comment that never closes must not swallow the next game.
+    let g = raw("[Event \"A\"]\n\n1. e4 {oops *\n\n[Event \"B\"]\n\n1. d4 { x } *\n\n[Event \"C\"]\n\n1. c4 *\n");
+    assert_eq!(g.len(), 3);
+    assert!(pgn::parse(&g[0], false).is_err() && pgn::parse(&g[1], false).is_ok());
+    // Games without tags, without blank lines, and with nothing but tags.
+    assert_eq!(raw("1. e4 *\n1. d4 1-0\n\n1. c4 *").len(), 3);
+    assert_eq!(raw("[White \"A\"]\n1. e4 *\n[White \"B\"]\n1. d4 *\n").len(), 2);
+    assert_eq!(raw("[White \"A\"]\n\n[White \"B\"]\n\n*\n").len(), 2);
+}
+
+#[test]
+fn exact_mode_returns_the_same_bytes() {
+    let text = format!(
+        "\u{FEFF}{ANNOTATED}\n[White \"X\"]\n\n1. e4 Ke7 *\n\n\n1. e4 e5 {{ [%eval 0.1] }} *\n\n[Round \"1\"]\n\n1.Nf3 Nf6 2.Rg1 0-1"
+    );
+    let games: Vec<Game> = raw(&text).into_iter().map(|b| pgn::parse(&b, true).unwrap_or_else(|e| pgn::unreadable(b, &e))).collect();
+    assert_eq!(games.len(), 4);
+    let back: Vec<u8> = stored("exact", &games).iter().flat_map(|g| pgn::export(g).unwrap()).collect();
+    assert_eq!(String::from_utf8(back).unwrap(), text);
+}
+
+#[test]
+fn whitespace_and_repeated_tags_do_not_need_a_copy() {
+    for end in ["", "\n", "\n\n", "\n\n\n\n"] {
+        let text = format!("[White \"A\"]\n[White \"A\"]\n\n1. e4 e5 *{end}");
+        let g = pgn::parse(text.as_bytes(), true).unwrap();
+        assert_eq!((g.source.is_none(), pgn::export(&g).unwrap()), (true, text.into_bytes()));
+    }
+    assert!(pgn::parse(b"[White \"A\"]\n[White \"B\"]\n\n*", false).is_err());
+}
+
+#[test]
+fn unusual_positions() {
+    // Chess960, both spellings of the castling rights, both castlings.
+    for rights in ["KQkq", "GBgb"] {
+        let g = one(&format!(
+            "[Variant \"Chess960\"]\n[FEN \"1r2k1r1/pppppppp/8/8/8/8/PPPPPPPP/1R2K1R1 w {rights} - 0 1\"]\n[SetUp \"1\"]\n\n1. O-O O-O-O 2. Kh1 Kb8 *"
+        ));
+        assert!(g.moves[0].is_castling() && g.moves[1].is_castling());
+        assert_eq!(stored(rights, std::slice::from_ref(&g))[0].moves, g.moves);
+    }
+    // Black to move, three queens, promotion, a move by the promoted piece, a null move.
+    let g = one("[FEN \"4k3/8/8/8/8/8/Kp5Q/3Q3Q b - - 0 30\"]\n\n30... b1=Q+ 31. Kxb1 -- 32. Qhh5+ *");
+    assert_eq!(stored("queens", std::slice::from_ref(&g))[0].moves, g.moves);
+    assert!(pgn::to_pgn(&g).unwrap().contains("30... b1=Q+ 31. Kxb1 -- 32."));
+    let g = one("[FEN \"4k3/1P6/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. b8=N Kf8 2. Nc6 Kg7 3. Nd4 *");
+    assert_eq!(stored("knight", std::slice::from_ref(&g))[0].moves, g.moves);
+}
+
+#[test]
+fn the_registry_is_enforced() {
+    let game = |name: &'static str, v: Value| {
+        let mut g = Game::default();
+        g.set(name, v);
+        g
+    };
+    let text = |s: &str| Value::Text(s.into());
+    for bad in [
+        game("white.elo", Value::Int(1500)),
+        game("white.rating", text("1500")),
+        game("result", Value::Int(9)),
+        game("Mood", text("x")),
+        game("moves", text("x")),
+        game("date", Value::Int(1 << 40)),
+    ] {
+        assert!(matches!(bad.validate(), Err(Error::Invalid(_))), "{bad:?}");
+    }
+    game("org.lichess.white.rating_diff", Value::Int(-5)).validate().unwrap();
+    let mut w = Writer::new(vec![]).unwrap();
+    w.push(game("white.elo", Value::Int(1))).unwrap();
+    assert!(w.finish().is_err());
+}
+
+#[test]
+fn damage_is_detected_and_cut_files_recovered() {
+    let p = path("damage");
+    let games: Vec<Game> = (0..5000)
+        .map(|i| {
+            let mut g = one("1. e4 e5 2. Nf3 *");
+            g.set("board", Value::Int(i));
+            g
+        })
+        .collect();
+    let mut w = Writer::new(fs::File::create(&p).unwrap()).unwrap();
+    games.iter().for_each(|g| w.push(g.clone()).unwrap());
+    w.finish().unwrap();
+    let whole = fs::read(&p).unwrap();
+    let r = Reader::open(&p).unwrap();
+    assert_eq!((r.blocks().len(), r.blocks()[1].sections[0].range), (2, Some((4096, 4999))));
+    assert_eq!(r.game(4500).unwrap().unwrap().int("board"), Some(4500));
+    assert!(r.game(5000).unwrap().is_none());
+
+    // Appending keeps the old blocks and adds the new.
+    let mut w = Writer::append(&p).unwrap();
+    w.push(one("1. d4 *")).unwrap();
+    w.finish().unwrap();
+    assert_eq!(Reader::open(&p).unwrap().game(5000).unwrap().unwrap().moves.len(), 1);
+
+    // A file cut anywhere does not open, and never loses the blocks before the cut.
+    for cut in (0..whole.len()).step_by(whole.len() / 97) {
+        fs::write(&p, &whole[..cut]).unwrap();
+        assert!(Reader::open(&p).is_err());
+        if let Ok(r) = Reader::recover(&p) {
+            (0..r.blocks().len()).for_each(|i| drop(r.block(i).games().unwrap()));
+        }
+    }
+    fs::write(&p, &whole[..whole.len() - 1]).unwrap();
+    assert_eq!(Reader::recover(&p).unwrap().games(), 5000);
+    // Any flipped bit in a block is noticed when that block is read.
+    for at in (8..whole.len()).step_by(13) {
+        let mut b = whole.clone();
+        b[at] ^= 4;
+        fs::write(&p, &b).unwrap();
+        if let Ok(r) = Reader::open(&p) {
+            let same = (0..r.blocks().len())
+                .map(|i| r.block(i).games())
+                .collect::<Result<Vec<_>, _>>()
+                .is_ok_and(|g| g.concat().into_iter().map(sorted).eq(games.iter().cloned().map(sorted)));
+            let failed = (0..r.blocks().len()).any(|i| r.block(i).games().is_err());
+            assert!(same || failed, "silent damage at byte {at}");
+        }
+    }
+    fs::remove_file(p).unwrap();
+}

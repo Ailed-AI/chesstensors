@@ -1,0 +1,14 @@
+[package]
+name = "chesstensors"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+description = "Compact, typed, seekable storage for chess games, convertible to and from PGN"
+keywords = ["chess", "pgn", "dataset"]
+categories = ["encoding", "science"]
+
+[dependencies]
+cozy-chess = "0.3"
+rayon = "1"
+zstd = "0.13"

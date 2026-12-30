@@ -1,0 +1,62 @@
+# chesstensors
+
+Compact, typed, seekable storage for chess games, convertible to and from PGN.
+
+> Early work. The file format may still change; do not use it as your only copy.
+
+PGN is easy for people to read and slow for computers to use. To count, split or filter games you
+must scan all the text, and to know what `Nf3` means you must replay the game. chesstensors stores the
+same games so that a program can:
+
+- **count** them by reading 48 bytes;
+- **split** the work between threads or machines, because block positions are recorded, not guessed;
+- **filter** by reading only the fields involved;
+- **decode moves** without a move generator;
+- **trust the data**: every field has one name and one type, and every block has checksums.
+
+## Use
+
+```console
+$ chesstensors pack lichess_db_standard_rated_2013-01.pgn.zst games.chesst
+$ chesstensors info games.chesst
+$ chesstensors check games.chesst
+$ chesstensors unpack games.chesst games.pgn
+```
+
+`pack --exact` guarantees that `unpack` returns the original file byte for byte.
+
+```rust,no_run
+fn main() -> chesstensors::Result<()> {
+    let file = chesstensors::Reader::open("games.chesst")?;
+    for i in 0..file.blocks().len() {
+        let block = file.block(i);
+        // Reads one section; the moves stay on disk.
+        if let Some(ratings) = block.ints("white.rating")? {
+            println!("{}", ratings.0.iter().flatten().filter(|r| **r >= 2000).count());
+        }
+    }
+    Ok(())
+}
+```
+
+## Size
+
+| | PGN | `zstd -19` | chesstensors | chesstensors `--exact` |
+|---|---|---|---|---|
+| Lichess 2013-01, 121,332 games | 92.8 MB | 17.6 MB | 9.8 MB | 12.5 MB |
+| Lichess 2026-11 sample with clocks, 55,676 games | 130.0 MB | 18.0 MB | 7.3 MB | 7.6 MB |
+
+Packing 172,683 games from a Lichess `.pgn.zst` takes 1.2 s and 570 MB of memory on an Apple M4 Max.
+
+## Status
+
+Works: PGN and `.pgn.zst` input, comments, nested variations, clocks, evaluations, Chess960, custom
+positions, appending, recovery of interrupted files.
+
+Not yet: Python package, search commands, diagrams with impossible positions (such as boards without
+kings), other variants. See [the design notes](docs/DESIGN.md) and [the format](docs/SPEC.md).
+
+## License
+
+The library is available under either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your
+option. The [format specification](docs/SPEC.md) is dedicated to the public domain under CC0 1.0.
