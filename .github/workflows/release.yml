@@ -1,0 +1,55 @@
+# Builds the Python packages. A tag such as v0.1.0 also publishes them on PyPI, which trusts this workflow
+# (no password is stored). The Rust crate is published by hand with `cargo publish`.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, options: --zig --compatibility manylinux2014 }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-gnu, options: --zig --compatibility manylinux2014 }
+          - { os: macos-latest, target: universal2-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: matrix.target != 'universal2-apple-darwin'
+        run: rustup target add ${{ matrix.target }}
+      - if: matrix.target == 'universal2-apple-darwin'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: pip install "maturin[zig]>=1.10,<2"
+      - run: maturin build --release --locked --manifest-path python/Cargo.toml --out dist --target ${{ matrix.target }} ${{ matrix.options }}
+      - if: matrix.target != 'aarch64-unknown-linux-gnu'
+        run: pip install --find-links dist --no-index --no-deps chesstensors && pip install numpy && python -c "import chesstensors"
+      - if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: maturin sdist --manifest-path python/Cargo.toml --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

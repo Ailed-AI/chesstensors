@@ -16,6 +16,9 @@ same games so that a program can:
 
 ## Use
 
+`cargo install chesstensors` installs the command, `cargo add chesstensors` adds the library to a Rust project, and
+`pip install chesstensors` installs the Python package.
+
 ```console
 $ chesstensors pack lichess_db_standard_rated_2013-01.pgn.zst games.chesst
 $ chesstensors info games.chesst

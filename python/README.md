@@ -4,6 +4,10 @@ Chess games as NumPy arrays and PyTorch batches, without parsing PGN on every ru
 
 > Early work. The file format may still change; keep your PGN files.
 
+```console
+$ pip install chesstensors
+```
+
 ```python
 import chesstensors as ct
 
@@ -48,8 +52,8 @@ for epoch in range(3):
 - Blocks are decoded in threads, ahead of the training loop. A `DataLoader` works (`batch_size=None`) but is not needed.
 - For distributed training use `shard=(rank, world_size)`.
 
-[examples/maia2_data.py](examples/maia2_data.py) reproduces the training batches of
-[Maia-2](https://github.com/CSSLab/maia2), and [examples/maia2_check.py](examples/maia2_check.py) compares them with
+[examples/maia2_data.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_data.py) reproduces the training batches of
+[Maia-2](https://github.com/CSSLab/maia2), and [examples/maia2_check.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_check.py) compares them with
 its own code.
 
 ## DuckDB, Polars, pandas
