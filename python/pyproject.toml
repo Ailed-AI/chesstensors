@@ -18,7 +18,8 @@ Repository = "https://github.com/Ailed-AI/chesstensors"
 
 [project.optional-dependencies]
 torch = ["torch>=2.1"]
-arrow = ["pyarrow>=16"]
+# Windows has no time zones of its own, and pyarrow needs them to show UTC.
+arrow = ["pyarrow>=16", "tzdata; platform_system == 'Windows'"]
 
 [tool.maturin]
 module-name = "chesstensors._native"
