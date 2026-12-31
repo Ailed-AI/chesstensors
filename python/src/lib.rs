@@ -4,7 +4,7 @@
 
 use chesstensors::file::Moves;
 use chesstensors::positions::Vocabulary;
-use chesstensors::{Error, Query, Reader, pgn};
+use chesstensors::{Error, Query, Reader, export, pgn};
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::{PyIndexError, PyOSError, PyValueError};
 use pyo3::prelude::*;
@@ -124,6 +124,10 @@ impl Block {
     fn moves<'py>(&self, py: Python<'py>) -> PyResult<Array<'py, u16>> {
         let line = py.detach(|| self.line()).map_err(error)?;
         Ok(line.moves.iter().map(|m| m.0).collect::<Vec<_>>().into_pyarray(py))
+    }
+    /// The main line of each game in UCI.
+    fn uci(&self, py: Python) -> PyResult<Vec<String>> {
+        py.detach(|| self.block().games()?.iter().map(export::moves).collect::<chesstensors::Result<_>>()).map_err(error)
     }
     fn clock<'py>(&self, py: Python<'py>) -> PyResult<Array<'py, f64>> {
         self.series(py, |b, m| b.clocks(m))

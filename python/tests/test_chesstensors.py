@@ -170,7 +170,7 @@ def test_dataset_yields_every_position_once(tmp_path):
     assert sorted(torch.cat(ids(shard=(0, 3)) + ids(shard=(1, 3)) + ids(shard=(2, 3))).tolist()) == everything
 
     dataset = PositionDataset(path, select, collate, 1000)
-    for start in ("fork", "spawn"):
+    for start in {"fork", "spawn"} & set(torch.multiprocessing.get_all_start_methods()):
         loader = torch.utils.data.DataLoader(dataset, batch_size=None, num_workers=2, multiprocessing_context=start)
         assert sorted(torch.cat([b["id"] for b in loader]).tolist()) == everything
 
@@ -185,3 +185,33 @@ def test_find(file):
     assert block.find("white.rating > 1500").dtype == np.int64
     with pytest.raises(ValueError, match="no field"):
         block.find("white.elo > 3")
+
+
+def test_arrow(file, tmp_path):
+    pq = pytest.importorskip("pyarrow.parquet")
+    from chesstensors.arrow import read, to_parquet
+
+    rows = read(file).read_all().to_pylist()
+    assert len(rows) == 12
+    assert rows[0]["white.rating"] == 1500 and rows[1]["white.rating"] is None
+    assert rows[0]["result"] == "1-0" and rows[1]["result"] is None
+    assert rows[0]["clock"] == [60_000, 59_000] + [None] * 5 and rows[1]["clock"] is None
+    assert rows[2]["moves"] == "e1g1 e8b8 g1h1 c8b8"
+    for i, row in enumerate(rows):
+        game = chess.pgn.read_game(io.StringIO(file.pgn(i)))
+        board = game.board()
+        moves = []
+        for move in game.mainline_moves():
+            moves.append(board.uci(move))
+            board.push(move)
+        assert row["moves"].split() == moves and row["plies"] == len(moves)
+    assert to_parquet(file, tmp_path / "g.parquet", search="checkmate") == 3
+    assert pq.read_table(tmp_path / "g.parquet").to_pylist() == [rows[0], rows[4], rows[8]]
+
+    (tmp_path / "d.pgn").write_text(
+        '[Date "2018.05.??"]\n[UTCDate "2018.05.31"]\n[UTCTime "22:00:02"]\n\n1. e4 { [%eval -0.5] } *\n\n[White "A"]\n\n*\n\n'
+    )
+    ct.pack(tmp_path / "d.pgn", tmp_path / "d.chesst")
+    first, second = read(tmp_path / "d.chesst").read_all().to_pylist()
+    assert (first["date"], first["start_time"].isoformat(), first["eval"]) == ("2018-05", "2018-05-31T22:00:02+00:00", [-50])
+    assert (second["date"], second["start_time"], second["eval"], second["moves"]) == (None, None, None, "")

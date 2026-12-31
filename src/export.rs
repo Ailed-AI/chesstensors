@@ -39,6 +39,12 @@ fn fen(b: &Board, quiet: u32, chess960: bool) -> String {
     part.join(" ")
 }
 
+/// The main line in UCI, such as `e2e4 e7e5`. Castling is the king's own move, or king takes rook in Chess960.
+pub fn moves(g: &Game) -> Result<String> {
+    let special = chess960(g, &pgn::start(g)?);
+    Ok(g.moves.iter().map(|m| uci(*m, special)).collect::<Vec<_>>().join(" "))
+}
+
 /// The main line as a UCI command, such as `position startpos moves e2e4 e7e5`.
 pub fn to_uci(g: &Game) -> Result<String> {
     let start = pgn::start(g)?;
@@ -50,8 +56,7 @@ pub fn to_uci(g: &Game) -> Result<String> {
         o += "startpos";
     }
     if !g.moves.is_empty() {
-        o += " moves";
-        g.moves.iter().for_each(|m| o.extend([" ", &uci(*m, special)]));
+        o.extend([" moves ", &moves(g)?]);
     }
     o.push('\n');
     Ok(o)

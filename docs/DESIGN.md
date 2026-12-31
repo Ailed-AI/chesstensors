@@ -49,7 +49,8 @@ Parquet was the first proposal and the baseline to beat.
 All of them could reproduce the original bytes. **The saving comes from the encodings, not the container**: Parquet
 with the same encodings would end up close (an estimate, by adding up columns). What an own container buys is a
 chess schema that is enforced, recovery, and a small dependency tree. What it costs is that DuckDB, Polars and
-PyArrow cannot open it, so an export to Parquet or Arrow is worth having.
+PyArrow cannot open it, so the Python package exports Arrow and Parquet. That lives in Python because the Rust
+crates for Parquet would multiply the dependencies of a small library.
 
 ## Moves in one byte
 
@@ -167,7 +168,7 @@ one run each:
 
 1. The training comparison on a fast GPU, with a full month of Lichess.
 2. If this grows into a database: splitting by a field, such as month or ECO code, instead of by number of games.
-3. Diagrams, and export to Parquet or Arrow.
+3. Diagrams.
 
 ## Sources
 

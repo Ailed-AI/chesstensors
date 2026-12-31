@@ -52,6 +52,26 @@ for epoch in range(3):
 [Maia-2](https://github.com/CSSLab/maia2), and [examples/maia2_check.py](examples/maia2_check.py) compares them with
 its own code.
 
+## DuckDB, Polars, pandas
+
+`pip install chesstensors[arrow]` adds Arrow and Parquet, one row per game:
+
+```python
+import duckdb
+from chesstensors.arrow import read, to_parquet
+
+games = read("games.chesst")                                    # an Arrow stream, no file needed
+duckdb.sql('SELECT eco, count(*) FROM games GROUP BY eco ORDER BY 2 DESC').show()
+
+to_parquet("games.chesst", "strong.parquet", search="player.rating >= 2500 and has eval")
+```
+
+- Columns keep their names, so quote them in SQL: `"white.rating"`. Unknown is NULL.
+- `date` is text such as `2018-05-31`, or `2018-05` if the day is unknown. `start_time` is a UTC timestamp.
+- `moves` is text in UCI, `e2e4 e7e5 ...`. `clock` (milliseconds) and `eval` (centipawns, see `MATE`) are lists.
+- **Comments, variations and the original text are left out.** Keep the `.chesst` file.
+- The Parquet file is about twice as large: 18.8 MB instead of 9.8 for Lichess 2013-01.
+
 ## Development
 
 ```console

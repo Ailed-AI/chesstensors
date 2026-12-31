@@ -59,7 +59,7 @@ fn main() -> chesstensors::Result<()> {
 }
 ```
 
-For Python, with NumPy arrays and a PyTorch dataset, see [python/](python/README.md).
+For Python, with NumPy arrays, a PyTorch dataset and export to Arrow and Parquet, see [python/](python/README.md).
 
 ## Size
 

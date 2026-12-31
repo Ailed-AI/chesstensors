@@ -13,8 +13,12 @@ license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 keywords = ["chess", "pgn", "dataset", "pytorch"]
 dependencies = ["numpy>=1.24"]
 
+[project.urls]
+Repository = "https://github.com/Ailed-AI/chesstensors"
+
 [project.optional-dependencies]
 torch = ["torch>=2.1"]
+arrow = ["pyarrow>=16"]
 
 [tool.maturin]
 module-name = "chesstensors._native"
