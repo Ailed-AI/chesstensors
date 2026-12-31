@@ -115,9 +115,28 @@ on a GTX 1660 with 6 logical CPUs of a Ryzen 7 5700G, batches of 1024:
   GPU the gain is therefore small**, about 6%; for the small one it is at least 4 times.
 - The server was running other jobs on other cores. Each figure is one run.
 
+The same pass on an RTX 3060 with a Ryzen 7 3700X (16 logical CPUs), otherwise almost idle:
+
+| | Maia-2's pipeline | chesstensors |
+|---|---|---|
+| Prepare the positions | 42-43 s | 0.5 s |
+| Train a small model | 13.8 s | 12.2 s |
+| **Small model, total** | **57 s** | **13 s** |
+| Train the Maia-2 model | 123 s | 117 s |
+| **Maia-2 model, total** | **165 s** | **117 s** |
+
+- The small model completed the pass; the times of the Maia-2 model are extrapolated from about 54,000 positions.
+  chesstensors was run twice, with results within 1%; Maia-2's pipeline once per model.
+- With preparation and training overlapped, as in a long run, Maia-2's pipeline takes at best 43 s for the small model
+  and 123 s for its own. The gain is then 3.4 times and 5%.
+- The GPU is the limit for the Maia-2 model: 2,700 positions per second. Its pipeline prepares about 7,400 per second
+  on these 16 threads, so **it would start to hold back GPUs that train faster than that** with this much CPU.
+  chesstensors delivers 1.5 million per second.
+- Python 3.14, PyTorch 2.15 and python-chess 1.11.2. Maia-2 officially supports Python up to 3.12.
+
 On an M4 Max the Maia-2 model trains at 3,700 positions per second and its GPU is also the limit. The faster the GPU,
-the smaller the model or the fewer the CPU cores, the more the pipeline matters. Fast or multiple GPUs have not been
-tried, and neither has model quality: these runs measure speed only.
+the smaller the model or the fewer the CPU cores, the more the pipeline matters. A GPU fast enough to outrun Maia-2's
+pipeline with its own model has not been tried, and neither has model quality: these runs measure speed only.
 
 ## Tested so far
 
