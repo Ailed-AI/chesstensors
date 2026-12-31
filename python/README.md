@@ -52,6 +52,20 @@ for epoch in range(3):
 - Blocks are decoded in threads, ahead of the training loop. A `DataLoader` works (`batch_size=None`) but is not needed.
 - For distributed training use `shard=(rank, world_size)`.
 
+### From a Lichess month to a model that plays
+
+[examples/small_model.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/small_model.py) is the
+whole path in one file: it trains a small network to predict human moves, tests it on games it has not seen, and plays
+as a UCI engine.
+
+```console
+$ python small_model.py train games.chesst model.pt --minutes 10
+$ python small_model.py uci model.pt
+```
+
+With Lichess 2018-05, ten minutes on an RTX 3060 (2.4M parameters, 17 million positions) predict 46% of the moves of
+the players in the test. It uses no search, so it is a weak opponent.
+
 [examples/maia2_data.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_data.py) reproduces the training batches of
 [Maia-2](https://github.com/CSSLab/maia2), and [examples/maia2_check.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_check.py) compares them with
 its own code.

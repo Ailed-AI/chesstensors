@@ -136,7 +136,21 @@ The same pass on an RTX 3060 with a Ryzen 7 3700X (16 logical CPUs), otherwise a
 
 On an M4 Max the Maia-2 model trains at 3,700 positions per second and its GPU is also the limit. The faster the GPU,
 the smaller the model or the fewer the CPU cores, the more the pipeline matters. A GPU fast enough to outrun Maia-2's
-pipeline with its own model has not been tried, and neither has model quality: these runs measure speed only.
+pipeline with its own model has not been tried.
+These runs measure speed only.
+
+### Does a model learn as well from it?
+
+`PositionDataset` mixes positions among 16 blocks at a time, not over the whole file. The same model was trained three
+times each way on the same 1,231,266 positions, for three epochs, and tested on 170,968 positions from later games. It
+predicted 38.26% of the moves with this order and 38.37% with a full shuffle, on average. The full shuffle was ahead in
+all three pairs, by 0.06 to 0.19 points: **a small cost, probably real**, that a larger `window` should reduce (not
+tried).
+
+`python/examples/small_model.py`, trained for ten minutes on an RTX 3060 with Lichess 2018-05, predicts 46.2% of 200,704
+moves in games it has not seen. Choosing always its first move, it scored 38 wins and 2 draws in 40 games against random
+moves, 11 wins, 22 draws and 27 losses against Stockfish at its lowest skill and depth 1, and 8, 6 and 46 against
+Stockfish limited to 1320 Elo. It is one training run.
 
 ## Tested so far
 

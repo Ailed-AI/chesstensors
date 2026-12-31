@@ -1,4 +1,5 @@
 import io
+import pathlib
 import pickle
 
 import chess
@@ -215,3 +216,22 @@ def test_arrow(file, tmp_path):
     first, second = read(tmp_path / "d.chesst").read_all().to_pylist()
     assert (first["date"], first["start_time"].isoformat(), first["eval"]) == ("2018-05", "2018-05-31T22:00:02+00:00", [-50])
     assert (second["date"], second["start_time"], second["eval"], second["moves"]) == (None, None, None, "")
+
+
+def test_example_sees_the_same_board_when_it_plays(file, monkeypatch):
+    pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(pathlib.Path(__file__).parents[1] / "examples")
+    import small_model
+
+    assert len(small_model.MOVES) == 1880
+    p, row, net = file[0].positions(np.arange(file.plies), small_model.MOVES), 0, small_model.Net().eval()
+    for number in range(2):
+        game = chess.pgn.read_game(io.StringIO(file.pgn(number)))
+        board = game.board()
+        for move in game.mainline_moves():
+            seen = small_model.encode(board, 1500, 1500)
+            for name in ("pieces", "castling", "en_passant", "legal"):
+                assert np.array_equal(seen[name][0], getattr(p, name)[row]), (name, board.fen())
+            assert board.is_legal(small_model.choose(net, board, 1500))
+            board.push(move)
+            row += 1
