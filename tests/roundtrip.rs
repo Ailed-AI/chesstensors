@@ -1,4 +1,4 @@
-use chesstensors::{Error, Game, Item, Reader, Value, Writer, pgn};
+use chesstensors::{Error, Game, Item, Reader, Value, Writer, export, pgn};
 use std::fs;
 
 fn raw(text: &str) -> Vec<Vec<u8>> {
@@ -282,6 +282,14 @@ fn searches() {
         ("material KRkp", &[2]),
         ("material KRP*kp", &[2]),
         ("material Q+", &[3]),
+        ("material QK", &[3]),
+        ("material q", &[]),
+        ("player.material q", &[3]),
+        ("not player.material q", &[0, 1, 2, 4]),
+        ("material KRPkp for 1", &[2]),
+        ("material KRPkp for 2", &[]),
+        ("material KRkp for 2", &[2]),
+        ("material KRkp for 3", &[]),
         ("checkmate", &[0, 4]),
         ("stalemate", &[3]),
         ("not checkmate and not stalemate", &[1, 2]),
@@ -311,4 +319,42 @@ fn searches() {
         assert!(matches!(find(wrong), Err(Error::Query(_))), "{wrong}: {:?}", find(wrong));
     }
     fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn other_formats() {
+    let all: Vec<Game> = raw(SEARCHED).iter().map(|b| pgn::parse(b, false).unwrap()).collect();
+    assert_eq!(export::to_uci(&all[1]).unwrap(), "position startpos moves g1f3 d7d5 e2e4 d5e4\n");
+    assert_eq!(export::to_uci(&all[3]).unwrap(), "position fen 7k/5K2/8/6Q1/8/8/8/8 w - - 0 1 moves g5g6\n");
+    assert_eq!(
+        export::to_fen(&all[2]).unwrap().lines().nth(1),
+        // The capture on d3 is possible, so the square is named.
+        Some("7k/8/8/8/3Pp3/8/6K1/R7 b - d3 0 1")
+    );
+    let castling = |tags: &str| export::to_uci(&one(&format!("{tags}\n1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O O-O *"))).unwrap();
+    assert!(castling("").ends_with("e1g1 e8g8\n"));
+    assert!(castling("[Variant \"Chess960\"]\n").ends_with("e1h1 e8h8\n"));
+    let g = one(
+        "[White \"A \\\"q\\\" \\\\\"]\n[Date \"2018.05.??\"]\n[UTCDate \"2018.05.31\"]\n[UTCTime \"22:00:02\"]\n\n1. e4 { [%clk 0:01:00] } 1... e5 $1 (1... c5 { x }) 1-0",
+    );
+    assert_eq!(
+        export::to_json(&sorted(g)).unwrap(),
+        concat!(
+            r#"{"date":"2018-05","result":"1-0","start_time":"2018-05-31T22:00:02Z","white.name":"A \"q\" \\","moves":["e2e4","e7e5"],"#,
+            r#""clock":[60000,null],"notes":[{"advance":2},{"nag":1},"(",{"move":"c7c5"},{"comment":"x"},")"]}"#,
+            "\n"
+        )
+    );
+}
+
+#[test]
+fn openings_are_named_by_position() {
+    let mut g = pgn::parse(b"[White \"A\"]\n\n1. Nf3 c5 2. e4 a5 *\n\n", true).unwrap();
+    chesstensors::eco::fill(&mut g);
+    assert_eq!((g.text("eco"), g.text("opening")), (Some("B27"), Some("Sicilian Defense")));
+    assert!(pgn::to_pgn(&g).unwrap().contains("[ECO \"B27\"]"));
+    // What the source says is not replaced.
+    let mut g = one("[ECO \"A00\"]\n\n1. e4 *");
+    chesstensors::eco::fill(&mut g);
+    assert_eq!((g.text("eco"), g.text("opening")), (Some("A00"), None));
 }

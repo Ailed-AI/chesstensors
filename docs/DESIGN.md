@@ -66,6 +66,12 @@ Coding "piece and destination" in a byte is an old idea, used in related ways by
 - `--unique` compares the start and the moves, not the names, which differ between sources. Short games that repeat
   are therefore removed too.
 - Variations and comments are not searched.
+- `material ... for n` asks for a balance that lasts. In Lichess 2013-01, 242 of the 846 games that reach rook and
+  pawns against rook leave it within two half-moves.
+- `--eco` names the last position of the game's first 40 half-moves that is in the table, by any order of moves. It
+  runs on the result: to search by the codes it adds, write a file first. It only fills gaps.
+- `--format json` writes one object per line with the fields under their own names. `uci` and `fen` write the main line
+  only. Castling is written `e1g1`, or as king takes rook (`e1h1`) in Chess960.
 
 ## Position search needs no index, so far
 
@@ -124,7 +130,12 @@ that older Lichess files do not repeat Black's move number after a comment; exac
 of keeping a copy of nearly every game, which had made the file 10.1 GB instead of 2.8 GB.
 
 Searches found the same games as python-chess: 11 searches over 25,000 games of Lichess 2013-01 and 6,000 of Chess960,
-with fields, opening, position, material, checkmate and stalemate.
+with fields, opening, position, material, checkmate and stalemate. The moves and positions written as UCI, FEN and JSON
+are those of python-chess in 5,532 games, 428 of them Chess960.
+
+Openings were compared with the codes Lichess gave to 55,676 games of 2026-11: 99.5% are equal. In all the others,
+python-chess with the same table gives our answer, so the difference is in Lichess's table or rules; which, is not
+known. In 2013-01 only 91% are equal, because the table has changed since then.
 
 Not tested: big-endian machines, Windows. Nobody has written a second reader from the specification.
 
@@ -147,16 +158,16 @@ one run each:
 
 - chesstensors first has to convert the PGN, once: 1.4 s on one thread, 0.3 s on 16, and 240 MB of memory.
   pgn-extract needs no conversion and 3 MB.
-- Both found the same games. By default pgn-extract only accepts a material balance that lasts, which leaves 604 of the
-  846; with stability 0 it finds the same 846. chesstensors has no such option yet.
-- Only pgn-extract has: material relative to the opponent or for either colour, ECO classification, repetition and
-  fifty-move searches, duplicates against another file, moves anywhere in the game, output as UCI, EPD, FEN or JSON,
-  removing comments or variations, and splitting the output.
+- Both found the same games. For material, pgn-extract asks by default for a balance that lasts 2 half-moves. Both
+  agree with 0, 1, 2 and 10, for White and for either colour.
+- Only pgn-extract has: material relative to the opponent, repetition and fifty-move searches, moves anywhere in the
+  game, EPD output, removing comments or variations, and splitting by ECO code. They can be added if someone needs them.
 
 ## Next
 
 1. The training comparison on a fast GPU, with a full month of Lichess.
-2. Diagrams, and export to Parquet or Arrow.
+2. If this grows into a database: splitting by a field, such as month or ECO code, instead of by number of games.
+3. Diagrams, and export to Parquet or Arrow.
 
 ## Sources
 

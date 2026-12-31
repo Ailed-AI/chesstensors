@@ -20,6 +20,8 @@ pub const HELP: &str = r#"A search is one or more tests joined by `and`, `or`, `
   position "<FEN>"               reaches this position; only pieces and side to move count, and the side is optional.
                                  In place of a piece: ? anything, ! any piece, A any White piece, a any Black piece
   material "KRP+kr"              reaches exactly these pieces; P+ is one or more, P* any number
+  material "KRP+kr" for 4        and keeps them for 4 half-moves, which leaves out the middle of an exchange
+  player.material "KRP+kr"       the same with White and Black in either role
   checkmate, stalemate           how the game ends on the board
 
 `not` never finds games where the fact is unknown. Variations are not searched."#;
@@ -49,7 +51,8 @@ enum Node {
     Present(String, bool),
     Opening(Vec<Move>, bool),
     Position(Pattern, bool),
-    Material([(u32, u32); 12], bool),
+    /// With the number of half-moves it has to last.
+    Material([(u32, u32); 12], usize, bool),
     /// Whether the last position without legal moves must be check.
     End(bool, bool),
 }
@@ -146,7 +149,21 @@ impl Parser {
             "stalemate" => return Ok(Node::End(false, not)),
             "moves" => return Ok(Node::Opening(opening(&self.value("moves")?)?, not)),
             "position" => return Ok(Node::Position(Pattern::parse(&self.value("position")?)?, not)),
-            "material" => return Ok(Node::Material(material(&self.value("material")?)?, not)),
+            "material" | "player.material" => {
+                let white = material(&self.value("material")?)?;
+                let mut last = 0;
+                if self.keyword("for") {
+                    let n = self.value("for")?;
+                    last = n.parse::<u16>().or_else(|_| bad(format!("{n:?} is not a number of half-moves")))? as usize;
+                }
+                let node = Node::Material(white, last, not);
+                if name.starts_with(['m', 'M']) {
+                    return Ok(node);
+                }
+                let mut black = white;
+                black.rotate_left(6);
+                return Ok(join(vec![node, Node::Material(black, last, not)], not));
+            }
             "has" => {
                 let name = self.value("has")?;
                 return each_side(&name, not, |name| {
@@ -415,14 +432,20 @@ impl Data<'_> {
         let moves = self.moves.as_ref().unwrap();
         (0..live.len()).map(|i| Ok(live[i] && test(self.starts[i].as_ref(), moves.game(i))? != not)).collect()
     }
-    fn reaches(&mut self, live: &[bool], not: bool, test: impl Fn(&Pieces) -> bool) -> Result<Vec<bool>> {
+    /// Whether `test` holds at some point and for `last` more half-moves.
+    fn reaches(&mut self, live: &[bool], not: bool, last: usize, test: impl Fn(&Pieces) -> bool) -> Result<Vec<bool>> {
         let standard = Pieces::new(&Board::default());
         self.games(live, not, |start, moves| {
             let mut p = start.map_or_else(|| standard.clone(), Pieces::new);
-            Ok(test(&p)
+            let mut run = 0;
+            let mut enough = |p: &Pieces| {
+                run = if test(p) { run + 1 } else { 0 };
+                run > last
+            };
+            Ok(enough(&p)
                 || moves.iter().any(|m| {
                     p.play(*m);
-                    test(&p)
+                    enough(&p)
                 }))
         })
     }
@@ -447,8 +470,10 @@ impl Data<'_> {
             }
             Node::Present(name, not) => Ok(self.block.present(name)?.iter().zip(&live).map(|(p, l)| *l && p != not).collect()),
             Node::Opening(line, not) => self.games(&live, *not, |start, moves| Ok(start.is_none() && moves.starts_with(line))),
-            Node::Position(p, not) => self.reaches(&live, *not, |b| p.matches(b)),
-            Node::Material(n, not) => self.reaches(&live, *not, |b| b.by.iter().zip(n).all(|(b, n)| (n.0..=n.1).contains(&b.count_ones()))),
+            Node::Position(p, not) => self.reaches(&live, *not, 0, |b| p.matches(b)),
+            Node::Material(n, last, not) => {
+                self.reaches(&live, *not, *last, |b| b.by.iter().zip(n).all(|(b, n)| (n.0..=n.1).contains(&b.count_ones())))
+            }
             Node::End(check, not) => self.games(&live, *not, |start, moves| {
                 let b = moves.iter().try_fold(start.cloned().unwrap_or_default(), |b, m| pgn::play(&b, *m))?;
                 Ok(b.checkers().is_empty() != *check && !b.generate_moves(|_| true))

@@ -188,8 +188,15 @@ pub(crate) fn play(b: &Board, m: Move) -> Result<Board> {
     n.play_unchecked(legal(b, m).ok_or_else(bad)?);
     Ok(n)
 }
-fn start(g: &Game) -> Result<Board> {
+pub(crate) fn start(g: &Game) -> Result<Board> {
     g.text("start_position").map_or_else(|| Ok(Board::default()), parse_position)
+}
+
+/// Where a legal en passant capture would land. The board itself remembers every double step.
+pub(crate) fn en_passant(b: &Board) -> Option<Square> {
+    let to = Square::new(b.en_passant()?, cozy_chess::Rank::Sixth.relative_to(b.side_to_move()));
+    let pawns = b.pieces(Piece::Pawn);
+    b.generate_moves(|set| pawns.has(set.from) && set.to.has(to)).then_some(to)
 }
 
 /// Checks that every move, variations included, is legal.
@@ -282,7 +289,7 @@ const ROSTER: [(&str, &str); 7] =
     [("Event", "?"), ("Site", "?"), ("Date", "????.??.??"), ("Round", "?"), ("White", "?"), ("Black", "?"), ("Result", "*")];
 /// Tag order of the original, then its trailing newlines unless they are the usual two. Kept in exact mode.
 /// A leading comma means that Black's move number is not repeated after a comment, as in older Lichess files.
-const LAYOUT: &str = "pgn.layout";
+pub(crate) const LAYOUT: &str = "pgn.layout";
 /// Why a game could not be read, kept in exact mode.
 const FAILURE: &str = "pgn.error";
 /// Movetext result, when it contradicts the Result tag.
@@ -308,6 +315,11 @@ pub(crate) fn days(d: Date) -> i64 {
     let doy = (153 * ((d.month as i64 + 9) % 12) + 2) / 5 + d.day as i64 - 1;
     y * 365 + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400) + doy - 719_468
 }
+/// Such as `2018-05-31T22:00:02Z`.
+pub(crate) fn show_instant(secs: i64) -> String {
+    let d = civil(secs.div_euclid(86_400)).unwrap_or(Date { year: 0, month: 0, day: 0 });
+    format!("{:04}-{:02}-{:02}T{}Z", d.year, d.month, d.day, show_time(secs.rem_euclid(86_400)))
+}
 fn civil(days: i64) -> Option<Date> {
     let z = days + 719_468;
     let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
@@ -326,7 +338,7 @@ pub(crate) fn parse_time(s: &str) -> Option<i64> {
     (v < 86_400 && show_time(v) == s).then_some(v)
 }
 
-fn untyped(name: &str, v: &Value) -> String {
+pub(crate) fn untyped(name: &str, v: &Value) -> String {
     match (kind_of(name), v) {
         (_, Value::Text(s)) => s.clone(),
         (Some(Kind::Date), Value::Int(v)) => Date::unpack(*v).map_or_else(|| "????.??.??".into(), show_date),
@@ -669,6 +681,12 @@ pub fn parse(raw: &[u8], exact: bool) -> Result<Game> {
         }
     }
     Ok(g)
+}
+
+/// For games that change: what exact mode kept no longer describes them.
+pub(crate) fn forget_original(g: &mut Game) {
+    g.fields.retain(|f| f.0 != LAYOUT);
+    g.source = None;
 }
 
 /// A game that could not be read, for exact mode: nothing is lost and the reason is recorded.

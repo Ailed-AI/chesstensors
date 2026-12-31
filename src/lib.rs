@@ -2,6 +2,8 @@
 //!
 //! See `docs/SPEC.md` for the file format.
 
+pub mod eco;
+pub mod export;
 pub mod fields;
 pub mod file;
 pub mod moves;

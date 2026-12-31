@@ -32,6 +32,15 @@ $ chesstensors find --unique 'material "KRP+kr" or stalemate' games.chesst endin
 $ chesstensors help find
 ```
 
+Options of `find` prepare the result for other uses:
+
+```console
+$ chesstensors find --unique --not-in old.chesst "" new.chesst added.chesst    # only games you did not have
+$ chesstensors find --eco "" games.chesst named.chesst                         # add ECO codes and opening names
+$ chesstensors find --format json 'has eval' games.chesst evals.jsonl          # also uci and fen
+$ chesstensors find --split 100000 "" games.chesst part.chesst                 # part-0001.chesst, part-0002.chesst...
+```
+
 A game never matches a test about something it does not say: `not white.rating >= 2000` leaves out unrated players.
 
 `pack --exact` guarantees that `unpack` returns the original file byte for byte.
@@ -86,3 +95,4 @@ kings), other variants. See [the design notes](docs/DESIGN.md) and [the format](
 
 The library is available under either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your
 option. The [format specification](docs/SPEC.md) is dedicated to the public domain under CC0 1.0.
+Opening names come from [Lichess](https://github.com/lichess-org/chess-openings), also CC0.
