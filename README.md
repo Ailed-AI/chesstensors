@@ -23,6 +23,17 @@ $ chesstensors check games.chesst
 $ chesstensors unpack games.chesst games.pgn
 ```
 
+Search by fields, opening, position, material or ending, and save the result as PGN or as another file:
+
+```console
+$ chesstensors count 'player.rating >= 2500 and time.base = 180' games.chesst
+$ chesstensors find 'moves "1. e4 c5 2. Nf3" and not result = 1/2-1/2' games.chesst sicilian.pgn
+$ chesstensors find --unique 'material "KRP+kr" or stalemate' games.chesst endings.chesst
+$ chesstensors help find
+```
+
+A game never matches a test about something it does not say: `not white.rating >= 2000` leaves out unrated players.
+
 `pack --exact` guarantees that `unpack` returns the original file byte for byte.
 
 ```rust,no_run
@@ -53,12 +64,22 @@ Packing 172,683 games from a Lichess `.pgn.zst` takes 1.2 s and 570 MB of memory
 A full month, Lichess 2018-05 (21,442,600 games), goes from a 6.46 GB `.pgn.zst` to 2.79 GB with `--exact`. On the same
 machine that takes 3.5 minutes and 1.1 GB of memory; `check`, which replays every move, takes 7.5 seconds.
 
+Searching those 21 million games, with the file already in the system's cache:
+
+| | Found | Time |
+|---|---|---|
+| `white.rating >= 2800 and black.rating >= 2800` | 269 | 0.02 s |
+| `moves "1. e4 c5 2. Nf3 d6 3. d4"` | 235,499 | 1.1 s |
+| `position` after 1. e4 e5 2. Nf3 Nc6, by any move order | 1,878,672 | 1.8 s |
+| `material "KRP+kr"` | 138,135 | 2.5 s |
+| `checkmate` | 5,647,633 | 4.8 s |
+
 ## Status
 
-Works: PGN and `.pgn.zst` input, comments, nested variations, clocks, evaluations, Chess960, custom
+Works: PGN and `.pgn.zst` input, search, comments, nested variations, clocks, evaluations, Chess960, custom
 positions, appending, recovery of interrupted files, Python package with PyTorch support.
 
-Not yet: search commands, diagrams with impossible positions (such as boards without
+Not yet: diagrams with impossible positions (such as boards without
 kings), other variants. See [the design notes](docs/DESIGN.md) and [the format](docs/SPEC.md).
 
 ## License

@@ -4,7 +4,7 @@
 
 use chesstensors::file::Moves;
 use chesstensors::positions::Vocabulary;
-use chesstensors::{Error, Reader, pgn};
+use chesstensors::{Error, Query, Reader, pgn};
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::{PyIndexError, PyOSError, PyValueError};
 use pyo3::prelude::*;
@@ -112,6 +112,10 @@ impl Block {
         let Some(t) = py.detach(|| self.block().texts(name)).map_err(error)? else { return Ok(None) };
         let codes: Vec<i32> = t.codes().iter().map(|c| c.map_or(-1, |c| c as i32)).collect();
         Ok(Some((codes.into_pyarray(py), t.values().map(str::to_owned).collect())))
+    }
+    fn find<'py>(&self, py: Python<'py>, search: &str) -> PyResult<Array<'py, i64>> {
+        let found = py.detach(|| Query::parse(search)?.find(&self.block())).map_err(error)?;
+        Ok(found.into_iter().map(|i| i as i64).collect::<Vec<_>>().into_pyarray(py))
     }
     fn offsets<'py>(&self, py: Python<'py>) -> PyResult<Array<'py, i64>> {
         let line = py.detach(|| self.line()).map_err(error)?;

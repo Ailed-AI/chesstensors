@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, BufWriter, Read};
+use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 
 // ---------------------------------------------------------------- splitting
@@ -303,7 +303,7 @@ fn show_date(d: Date) -> String {
     format!("{:04}.{}.{}", d.year, two(d.month), two(d.day))
 }
 /// Days since 1970-01-01 (proleptic Gregorian), and back. Standard civil-calendar arithmetic.
-fn days(d: Date) -> i64 {
+pub(crate) fn days(d: Date) -> i64 {
     let y = d.year as i64 - (d.month <= 2) as i64;
     let doy = (153 * ((d.month as i64 + 9) % 12) + 2) / 5 + d.day as i64 - 1;
     y * 365 + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400) + doy - 719_468
@@ -321,7 +321,7 @@ fn civil(days: i64) -> Option<Date> {
 fn show_time(secs: i64) -> String {
     format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
 }
-fn parse_time(s: &str) -> Option<i64> {
+pub(crate) fn parse_time(s: &str) -> Option<i64> {
     let v = s.split(':').try_fold(0i64, |t, p| Some(t.checked_mul(60)? + p.parse::<u16>().ok()? as i64))?;
     (v < 86_400 && show_time(v) == s).then_some(v)
 }
@@ -828,9 +828,7 @@ const BATCH: usize = 32768;
 /// Converts PGN into a file, which appears under its name only when complete. Returns how many games were read and
 /// how many could not be. `report` gets the line and reason of each of these; with `exact` their text is kept.
 pub fn pack(from: impl BufRead, to: impl AsRef<Path>, exact: bool, mut report: impl FnMut(u64, &Error)) -> Result<(u64, u64)> {
-    let mut temporary = to.as_ref().as_os_str().to_owned();
-    temporary.push(".partial");
-    let mut w = crate::Writer::new(BufWriter::with_capacity(1 << 20, std::fs::File::create(&temporary)?))?;
+    let mut w = crate::Writer::create(to)?;
     let mut games = RawGames::new(from);
     let (mut good, mut bad) = (0, 0);
     loop {
@@ -861,7 +859,6 @@ pub fn pack(from: impl BufRead, to: impl AsRef<Path>, exact: bool, mut report: i
             }
         }
     }
-    w.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()?;
-    std::fs::rename(&temporary, to)?;
+    w.close()?;
     Ok((good, bad))
 }

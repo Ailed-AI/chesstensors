@@ -7,8 +7,8 @@ use crate::{Error, Game, Ints, Move, Result, Texts, Value, pgn};
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 
 pub const MAGIC: &[u8; 8] = b"CHESSTNS";
 const BLOCK_MAGIC: &[u8; 4] = b"CBLK";
@@ -313,6 +313,21 @@ fn put_header(o: &mut Vec<u8>, b: &BlockInfo) {
     }
 }
 
+/// Where [`Writer::create`] writes until the file is complete.
+pub struct Partial {
+    out: BufWriter<File>,
+    temporary: PathBuf,
+    path: PathBuf,
+}
+impl Write for Partial {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.out.write(b)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.out.flush()
+    }
+}
+
 pub struct Writer<W: Write> {
     out: W,
     at: u64,
@@ -360,6 +375,22 @@ impl<W: Write> Writer<W> {
         self.out.write_all(MAGIC)?;
         self.out.flush()?;
         Ok(self.out)
+    }
+}
+
+impl Writer<Partial> {
+    /// A file that appears under its name only when [`Writer::close`] succeeds.
+    pub fn create(path: impl AsRef<Path>) -> Result<Writer<Partial>> {
+        let path = path.as_ref().to_owned();
+        let mut temporary = path.as_os_str().to_owned();
+        temporary.push(".partial");
+        let out = BufWriter::with_capacity(1 << 20, File::create(&temporary)?);
+        Writer::new(Partial { out, temporary: temporary.into(), path })
+    }
+    pub fn close(self) -> Result<()> {
+        let p = self.finish()?;
+        p.out.get_ref().sync_all()?;
+        Ok(std::fs::rename(p.temporary, p.path)?)
     }
 }
 
@@ -529,6 +560,21 @@ impl Block<'_> {
             return Err(Error::Unsupported(format!("section {name:?} is not {want:?}")));
         }
         decompress(&read_at(self.file, s.offset, s.compressed)?, s.raw).map(Some)
+    }
+    /// Which games have a field, or `clock`, `eval` or `notes`.
+    pub fn present(&self, name: &str) -> Result<Vec<bool>> {
+        let n = self.info.games;
+        let Some(s) = self.info.sections.iter().find(|s| s.name == name) else { return Ok(vec![false; n]) };
+        match s.encoding {
+            Some(Encoding::Ints) => Ok(self.ints(name)?.map_or(vec![], |v| v.0.iter().map(Option::is_some).collect())),
+            Some(Encoding::Texts) => Ok(self.texts(name)?.map_or(vec![], |v| (0..n).map(|i| v.get(i).is_some()).collect())),
+            // Both start with one byte per game.
+            Some(e @ (Encoding::Series | Encoding::Notes)) => {
+                let raw = self.section(name, e)?.unwrap_or_default();
+                Ok(Cur(&raw).take(n)?.iter().map(|b| *b != 0).collect())
+            }
+            _ => Err(Error::Unsupported(format!("section {name:?}"))),
+        }
     }
     pub fn ints(&self, name: &str) -> Result<Option<Ints>> {
         self.section(name, Encoding::Ints)?.map(|s| Ints::decode(&s, self.info.games)).transpose()

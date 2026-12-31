@@ -146,6 +146,11 @@ class Block:
         v = self._native.texts(name)
         return Texts(np.full(self.games, -1, np.int32), []) if v is None else Texts(*v)
 
+    def find(self, search: str) -> np.ndarray:
+        """Games that match a search such as ``"white.rating >= 2000 and has eval"``, counted from the start of the
+        block. ``chesstensors help find`` describes the language."""
+        return self._native.find(search)
+
     @cached_property
     def offsets(self) -> np.ndarray:
         """Game ``i`` owns plies ``offsets[i]:offsets[i + 1]`` of the block."""

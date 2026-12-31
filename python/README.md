@@ -15,6 +15,7 @@ print(file.games, file.plies)
 for block in file:                                   # up to 4096 games
     strong = block.numbers("white.rating") >= 2000   # unknown ratings are NaN, so they never pass
     rapid = block.texts("event").where(lambda s: "Rapid" in s)
+    rook_endings = block.find("material KRP+krp* and player.rating >= 2000")   # the same language as the command line
 ```
 
 ## Training

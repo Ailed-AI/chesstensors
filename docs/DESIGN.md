@@ -57,6 +57,16 @@ Storing a move as its index in the list of legal moves takes 6.6 bits after comp
 needs an identical move generator. Fixed codes per piece take 6.7 bits and need none. Plain 16-bit moves take 10.6.
 Coding "piece and destination" in a byte is an old idea, used in related ways by SCID and BCGN.
 
+## Search
+
+- `player.x` tests White or Black, separately in each test: two tests may be true for different players.
+- An unknown fact makes a test neither true nor false, so `not` does not find the game either. `2018.??.??` is not
+  before May 2018. `has` asks whether the fact is known.
+- An unknown field name is an error, not an empty result.
+- `--unique` compares the start and the moves, not the names, which differ between sources. Short games that repeat
+  are therefore removed too.
+- Variations and comments are not searched.
+
 ## Position search needs no index, so far
 
 Scanning 121,332 games for a position took 7.6 ms. An on-disk position index built for another project took 40% of
@@ -113,6 +123,9 @@ A full month, Lichess 2018-05 with 21,442,600 games, also came back from exact m
 that older Lichess files do not repeat Black's move number after a comment; exact mode now records that style instead
 of keeping a copy of nearly every game, which had made the file 10.1 GB instead of 2.8 GB.
 
+Searches found the same games as python-chess: 11 searches over 25,000 games of Lichess 2013-01 and 6,000 of Chess960,
+with fields, opening, position, material, checkmate and stalemate.
+
 Not tested: big-endian machines, Windows. Nobody has written a second reader from the specification.
 
 ## Relation to pgn-extract
@@ -122,8 +135,7 @@ Its features are a reference for the tool. Its code is GPL-3 and is not used, co
 ## Next
 
 1. The training comparison on a fast GPU, with a full month of Lichess.
-2. Search: tags, position, material, opening line, duplicates, with AND, OR and NOT.
-3. Diagrams, and export to Parquet or Arrow.
+2. Diagrams, and export to Parquet or Arrow.
 
 ## Sources
 

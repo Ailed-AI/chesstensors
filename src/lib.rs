@@ -7,11 +7,13 @@ pub mod file;
 pub mod moves;
 pub mod pgn;
 pub mod positions;
+pub mod query;
 mod wire;
 
 pub use fields::{Date, Game, Item, MATE, Value};
 pub use file::{Block, BlockInfo, Reader, Writer};
 pub use moves::Move;
+pub use query::Query;
 pub use wire::{Ints, Texts};
 
 #[derive(Debug)]
@@ -23,6 +25,8 @@ pub enum Error {
     Unsupported(String),
     /// A game breaks the rules of the format.
     Invalid(String),
+    /// A search that cannot be understood.
+    Query(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -34,6 +38,7 @@ impl std::fmt::Display for Error {
             Error::Corrupt(s) => write!(f, "corrupt file: {s}"),
             Error::Unsupported(s) => write!(f, "unsupported: {s}"),
             Error::Invalid(s) => write!(f, "invalid game: {s}"),
+            Error::Query(s) => write!(f, "search: {s}"),
         }
     }
 }

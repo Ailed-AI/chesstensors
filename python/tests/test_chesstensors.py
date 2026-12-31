@@ -177,3 +177,11 @@ def test_dataset_yields_every_position_once(tmp_path):
     first = next(iter(PositionDataset(path, select, collate, 1, shuffle=False)))
     assert unpack(first["pieces"])[0, 0].tolist() == [[1] * 8 if r == 1 else [0] * 8 for r in range(8)]
     assert unpack(first["pieces"])[0, 3, 0].tolist() == [1, 0, 0, 0, 0, 0, 0, 1]
+
+
+def test_find(file):
+    block = file[0]
+    assert block.find("white.rating >= 1500 and checkmate").tolist() == [0, 4, 8]
+    assert block.find("white.rating > 1500").dtype == np.int64
+    with pytest.raises(ValueError, match="no field"):
+        block.find("white.elo > 3")

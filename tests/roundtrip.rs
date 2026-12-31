@@ -205,3 +205,110 @@ fn compressed_input_is_recognised() {
     }
     fs::remove_file(p).unwrap();
 }
+
+const SEARCHED: &str = r#"[White "Ann"]
+[Black "Bob"]
+[Result "1-0"]
+[UTCDate "2018.05.31"]
+[UTCTime "22:00:02"]
+[WhiteElo "2100"]
+[BlackElo "1500"]
+
+1. e4 { [%eval 0.3] } 1... e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
+
+[White "bobby"]
+[Black "Ann"]
+[Date "2018.??.??"]
+
+1. Nf3 d5 2. e4 dxe4 *
+
+[White "Cy"]
+[FEN "7k/8/8/8/4p3/8/3P2K1/R7 w - - 0 1"]
+[SetUp "1"]
+
+1. d4 exd3 2. Ra8+ Kh7 { x } *
+
+[White "Di"]
+[FEN "7k/5K2/8/6Q1/8/8/8/8 w - - 0 1"]
+[SetUp "1"]
+
+1. Qg6 1/2-1/2
+
+[White "Ann"]
+[Date "2018.04.30"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# *
+
+"#;
+
+#[test]
+fn searches() {
+    let p = path("search");
+    pgn::pack(SEARCHED.as_bytes(), &p, false, |_, e| panic!("{e}")).unwrap();
+    let r = Reader::open(&p).unwrap();
+    let find = |q: &str| chesstensors::Query::parse(q).and_then(|q| q.find(&r.block(0)));
+    for (query, games) in [
+        ("white.name = Ann", &[0, 4][..]),
+        ("player.name = Ann", &[0, 1, 4]),
+        ("player.name ~ BOB", &[0, 1]),
+        // The black players of games 2 to 4 are unknown.
+        ("player.name != Ann", &[]),
+        ("not player.name = Zoe", &[0, 1]),
+        ("not not player.name=Ann and plies<5", &[1]),
+        ("white.rating >= 2000", &[0]),
+        ("not white.rating >= 2000", &[]),
+        ("player.rating < 2000", &[0]),
+        ("not player.rating < 2000", &[]),
+        ("result = 1-0 or result = 1/2-1/2", &[0, 3]),
+        ("not (has result or plies > 4)", &[1, 2]),
+        ("date = 2018", &[1, 4]),
+        ("date = 2018.04", &[4]),
+        // Game 1 is from an unknown day of 2018.
+        ("date < 2018-05-01", &[4]),
+        ("date != 2018.04.30", &[]),
+        ("start_time = 2018.05", &[0]),
+        ("start_time = 2018-05-31T22:00", &[0]),
+        ("start_time > 2018-05-31T22:00:02", &[]),
+        ("has eval", &[0]),
+        ("not has notes", &[0, 1, 3, 4]),
+        ("moves '1. e4 e5'", &[0, 4]),
+        ("not moves 'e4'", &[1, 2, 3]),
+        // Reached with other moves.
+        ("position 'rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq e3 0 2'", &[1]),
+        ("position 'rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R w'", &[]),
+        ("position '????????/?????Q??/????????/????????/????????/????????/????????/????????'", &[0, 4]),
+        ("position '????????/?????!??/????????/????????/????????/????????/8/????????'", &[3]),
+        // En passant removes the pawn.
+        ("material KRkp", &[2]),
+        ("material KRP*kp", &[2]),
+        ("material Q+", &[3]),
+        ("checkmate", &[0, 4]),
+        ("stalemate", &[3]),
+        ("not checkmate and not stalemate", &[1, 2]),
+        ("checkmate and (white.rating > 1 or date = 2018)", &[0, 4]),
+    ] {
+        assert_eq!(find(query).unwrap(), games, "{query}");
+    }
+    for wrong in [
+        "",
+        "white.elo > 3",
+        "white.rating",
+        "white.rating > x",
+        "white.rating ~ 2",
+        "result > 1-0",
+        "(plies = 1",
+        "plies = 1 plies = 2",
+        "date = 2018.13",
+        "date = 18",
+        "moves 'e4 e4'",
+        "position '8/8 w'",
+        "material X",
+        "white.name = 'a",
+        "plies = 1 and",
+        "!",
+        "not",
+    ] {
+        assert!(matches!(find(wrong), Err(Error::Query(_))), "{wrong}: {:?}", find(wrong));
+    }
+    fs::remove_file(p).unwrap();
+}
