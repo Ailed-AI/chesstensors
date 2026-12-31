@@ -281,6 +281,7 @@ const TAGS: &[(&str, &str)] = &[
 const ROSTER: [(&str, &str); 7] =
     [("Event", "?"), ("Site", "?"), ("Date", "????.??.??"), ("Round", "?"), ("White", "?"), ("Black", "?"), ("Result", "*")];
 /// Tag order of the original, then its trailing newlines unless they are the usual two. Kept in exact mode.
+/// A leading comma means that Black's move number is not repeated after a comment, as in older Lichess files.
 const LAYOUT: &str = "pgn.layout";
 /// Why a game could not be read, kept in exact mode.
 const FAILURE: &str = "pgn.error";
@@ -654,9 +655,17 @@ pub fn parse(raw: &[u8], exact: bool) -> Result<Game> {
     }
     if exact {
         let newlines = raw.iter().rev().take_while(|b| **b == b'\n').count();
-        g.set(LAYOUT, Value::Text(if newlines == 2 { layout } else { format!("{layout}{}", "\n".repeat(newlines + 1)) }));
-        if to_pgn(&g).ok().is_none_or(|t| t.as_bytes() != raw) {
-            g.source = Some(raw.to_vec());
+        let layout = if newlines == 2 { layout } else { format!("{layout}{}", "\n".repeat(newlines + 1)) };
+        let same = |g: &Game| to_pgn(g).is_ok_and(|t| t.as_bytes() == raw);
+        g.set(LAYOUT, Value::Text(layout.clone()));
+        if !same(&g) {
+            g.fields.retain(|f| f.0 != LAYOUT);
+            g.set(LAYOUT, Value::Text(format!(",{layout}")));
+            if !same(&g) {
+                g.fields.retain(|f| f.0 != LAYOUT);
+                g.set(LAYOUT, Value::Text(layout));
+                g.source = Some(raw.to_vec());
+            }
         }
     }
     Ok(g)
@@ -710,6 +719,7 @@ pub fn to_pgn(g: &Game) -> Result<String> {
     let result = g.text(TERMINATOR).map_or_else(|| tag_text(g, "Result").unwrap_or_else(|| "*".into()), str::to_owned);
     // PGN repeats the number of a Black move after anything that is not a move.
     let mut number = true;
+    let after_comment = !g.text(LAYOUT).is_some_and(|l| l.starts_with(','));
     // Clock and eval go after the glyphs of their move, so hold them until something else comes.
     let mut held = String::new();
     walk(g, &mut |step, ply| {
@@ -726,7 +736,7 @@ pub fn to_pgn(g: &Game) -> Result<String> {
         }
         if !held.is_empty() {
             o += &std::mem::take(&mut held);
-            number = true;
+            number |= after_comment;
         }
         match step {
             Step::Move(b, m, main) => {
@@ -757,11 +767,11 @@ pub fn to_pgn(g: &Game) -> Result<String> {
             }
             Step::Item(Item::Comment(s)) if !s.contains('}') => {
                 let _ = write!(o, "{{ {s} }} ");
-                number = true;
+                number |= after_comment;
             }
             Step::Item(Item::Comment(s)) if !s.contains('\n') => {
                 let _ = writeln!(o, "; {s}");
-                number = true;
+                number |= after_comment;
             }
             Step::Item(Item::Comment(_)) => return Err(Error::Invalid("comment cannot be written in PGN".into())),
             Step::Item(Item::Nag(n)) => {

@@ -50,6 +50,9 @@ For Python, with NumPy arrays and a PyTorch dataset, see [python/](python/README
 
 Packing 172,683 games from a Lichess `.pgn.zst` takes 1.2 s and 570 MB of memory on an Apple M4 Max.
 
+A full month, Lichess 2018-05 (21,442,600 games), goes from a 6.46 GB `.pgn.zst` to 2.79 GB with `--exact`. On the same
+machine that takes 3.5 minutes and 1.1 GB of memory; `check`, which replays every move, takes 7.5 seconds.
+
 ## Status
 
 Works: PGN and `.pgn.zst` input, comments, nested variations, clocks, evaluations, Chess960, custom

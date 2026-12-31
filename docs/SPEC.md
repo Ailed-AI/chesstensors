@@ -173,7 +173,8 @@ Main-line moves never appear here, so readers that ignore annotations lose nothi
 - `[%clk]` and `[%eval]` in main-line comments become `clock` and `eval`. The rest of the comment stays.
 - If the result in the movetext contradicts the tag, or is missing, `pgn.terminator` keeps what was there.
 - **Exact mode** adds `pgn.layout` (tag names in order, joined by commas; if the game does not end in two newlines,
-  the number of newlines plus one is appended as newlines). When a game would still not export identically,
+  the number of newlines plus one is appended as newlines; a leading comma means that Black's move number is not
+  repeated after a comment, as in `1. e4 { good } e5`). When a game would still not export identically,
   `source` keeps its bytes. If it cannot be read at all, `pgn.error` says why.
 
 ## 8. Validity

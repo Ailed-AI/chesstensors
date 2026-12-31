@@ -80,19 +80,27 @@ using the filters and quotas of its published configuration. Every value is iden
 **Most of the gain is Rust replacing Python.** A Rust PGN parser alone would take about 0.4 s to read the games. What
 the format adds is that this cost is paid once, not in every epoch and experiment.
 
-**Faster loading only helps when the GPU is waiting.** Training the 23M-parameter Maia-2 model on an M4 Max GPU
-(batches of 1024):
+**Faster loading only helps when the GPU is waiting.** One pass over the same 315,950 positions, from 172,683 games,
+on a GTX 1660 with 6 logical CPUs of a Ryzen 7 5700G, batches of 1024:
 
-| | Positions per second |
-|---|---|
-| GPU alone, repeating one batch | 3,700 |
-| Training from chesstensors | 3,600 |
-| chesstensors, batches still packed, 8 threads | 5,400,000 |
-| Maia-2's pipeline, per CPU core | 2,100 |
+| | Maia-2's pipeline | chesstensors |
+|---|---|---|
+| Prepare the positions | 113 s | 0.7 s |
+| Train a small model (2.7M parameters, about Maia-1's size) | 36 s | 25 s |
+| **Small model, total** | **148 s** | **25 s** |
+| Train the Maia-2 model (23.3M parameters) | 200 s | 188 s |
+| **Maia-2 model, total** | **314 s** | **188 s** |
 
-On this machine two cores running Maia-2's pipeline would keep the GPU busy, so training would not be faster. A GPU
-ten times faster would need some eighteen cores, and a server with several GPUs many more. That is arithmetic, not a
-measurement: nothing has been tried on CUDA.
+- Training times are extrapolated from the speed over part of the positions, except for chesstensors with the small
+  model, which completed the pass.
+- The totals run one stage after the other. Maia-2 prepares the next chunk while it trains, so in a long run its total
+  tends to the slower stage: at best 113 s for the small model and 200 s for its own. **For Maia-2's own model on this
+  GPU the gain is therefore small**, about 6%; for the small one it is at least 4 times.
+- The server was running other jobs on other cores. Each figure is one run.
+
+On an M4 Max the Maia-2 model trains at 3,700 positions per second and its GPU is also the limit. The faster the GPU,
+the smaller the model or the fewer the CPU cores, the more the pipeline matters. Fast or multiple GPUs have not been
+tried, and neither has model quality: these runs measure speed only.
 
 ## Tested so far
 
@@ -101,7 +109,11 @@ a sample of Lichess 2026-11; Lichess Chess960 2013-12; 1,209 chapters of public 
 variations; and the test files of pgn-extract. In the prototype, moves matched python-chess in 1,500 of 1,500 games.
 The positions given to Python are tested against python-chess, Chess960 and promotions included.
 
-Not tested: a full month, big-endian machines, Windows. Nobody has written a second reader from the specification.
+A full month, Lichess 2018-05 with 21,442,600 games, also came back from exact mode with the same SHA-256. It showed
+that older Lichess files do not repeat Black's move number after a comment; exact mode now records that style instead
+of keeping a copy of nearly every game, which had made the file 10.1 GB instead of 2.8 GB.
+
+Not tested: big-endian machines, Windows. Nobody has written a second reader from the specification.
 
 ## Relation to pgn-extract
 
@@ -109,7 +121,7 @@ Its features are a reference for the tool. Its code is GPL-3 and is not used, co
 
 ## Next
 
-1. The same training comparison on a CUDA machine, over a full month of Lichess.
+1. The training comparison on a fast GPU, with a full month of Lichess.
 2. Search: tags, position, material, opening line, duplicates, with AND, OR and NOT.
 3. Diagrams, and export to Parquet or Arrow.
 

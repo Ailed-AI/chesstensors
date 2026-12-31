@@ -90,6 +90,15 @@ fn whitespace_and_repeated_tags_do_not_need_a_copy() {
 }
 
 #[test]
+fn both_ways_of_numbering_black_moves_need_no_copy() {
+    for n in ["", "1... "] {
+        let text = format!("[White \"A\"]\n\n1. e4 {{ [%clk 0:01:00] }} {n}e5 {{ good }} 2. Nf3 (2. d4 d5) 2... Nc6 *\n\n");
+        let g = pgn::parse(text.as_bytes(), true).unwrap();
+        assert_eq!((g.source.is_none(), pgn::export(&g).unwrap()), (true, text.into_bytes()));
+    }
+}
+
+#[test]
 fn unusual_positions() {
     // Chess960, both spellings of the castling rights, both castlings.
     for rights in ["KQkq", "GBgb"] {
