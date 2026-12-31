@@ -132,6 +132,27 @@ Not tested: big-endian machines, Windows. Nobody has written a second reader fro
 
 Its features are a reference for the tool. Its code is GPL-3 and is not used, copied or translated here.
 
+Both were run on Lichess 2013-01 (121,332 games), writing the games found as PGN. pgn-extract 26-09 has one thread;
+one run each:
+
+| | Found | pgn-extract | chesstensors, 1 thread | 16 threads |
+|---|---|---|---|---|
+| Copy everything | 121,332 | 4.6 s | 1.3 s | 0.16 s |
+| Opening | 5,252 | 3.0 s | 0.21 s | 0.04 s |
+| White rated 2000 or more | 3,551 | 1.2 s | 0.14 s | 0.03 s |
+| Position with wildcards | 6,393 | 3.5 s | 0.27 s | 0.05 s |
+| Rook and pawns against rook | 846 | 4.4 s | 0.23 s | 0.04 s |
+| Checkmate | 34,476 | 3.5 s | 0.75 s | 0.09 s |
+| Without duplicates | 120,521 | 4.7 s | 1.3 s | 0.16 s |
+
+- chesstensors first has to convert the PGN, once: 1.4 s on one thread, 0.3 s on 16, and 240 MB of memory.
+  pgn-extract needs no conversion and 3 MB.
+- Both found the same games. By default pgn-extract only accepts a material balance that lasts, which leaves 604 of the
+  846; with stability 0 it finds the same 846. chesstensors has no such option yet.
+- Only pgn-extract has: material relative to the opponent or for either colour, ECO classification, repetition and
+  fifty-move searches, duplicates against another file, moves anywhere in the game, output as UCI, EPD, FEN or JSON,
+  removing comments or variations, and splitting the output.
+
 ## Next
 
 1. The training comparison on a fast GPU, with a full month of Lichess.
