@@ -5,6 +5,8 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 description = "Compact, typed, seekable storage for chess games, convertible to and from PGN"
+repository = "https://github.com/Ailed-AI/chesstensors"
+exclude = [".github"]
 keywords = ["chess", "pgn", "dataset"]
 categories = ["encoding", "science"]
 
