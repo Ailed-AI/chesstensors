@@ -500,7 +500,8 @@ impl Parser {
         Ok(())
     }
     fn comment(&mut self, raw: &[u8]) {
-        let mut text = decode(raw).into_owned();
+        // The same comment must not differ because a file was saved on Windows.
+        let mut text = decode(raw).replace("\r\n", "\n");
         if self.stack.is_empty()
             && let Some(last) = self.game.moves.len().checked_sub(1)
         {

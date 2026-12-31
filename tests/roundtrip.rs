@@ -358,3 +358,10 @@ fn openings_are_named_by_position() {
     chesstensors::eco::fill(&mut g);
     assert_eq!((g.text("eco"), g.text("opening")), (Some("A00"), None));
 }
+
+#[test]
+fn windows_line_ends_change_nothing() {
+    let text = format!("{ANNOTATED}\n[White \"X\"]\n\n1. e4 {{ two\nlines }} e5 ; rest\n2. Nf3 *\n\n");
+    let games = |t: &str| raw(t).iter().map(|b| pgn::parse(b, false).unwrap()).collect::<Vec<_>>();
+    assert_eq!(games(&text.replace('\n', "\r\n")), games(&text));
+}
