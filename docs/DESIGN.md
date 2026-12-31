@@ -138,7 +138,9 @@ Openings were compared with the codes Lichess gave to 55,676 games of 2026-11: 9
 python-chess with the same table gives our answer, so the difference is in Lichess's table or rules; which, is not
 known. In 2013-01 only 91% are equal, because the table has changed since then.
 
-Not tested: big-endian machines, Windows. Nobody has written a second reader from the specification.
+The tests run on Linux, macOS and Windows for every change.
+
+Not tested: big-endian machines. Nobody has written a second reader from the specification.
 
 ## Relation to pgn-extract
 
