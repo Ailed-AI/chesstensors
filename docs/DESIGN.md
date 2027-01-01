@@ -119,16 +119,16 @@ The same pass on an RTX 3060 with a Ryzen 7 3700X (16 logical CPUs), otherwise a
 
 | | Maia-2's pipeline | chesstensors |
 |---|---|---|
-| Prepare the positions | 42-43 s | 0.5 s |
+| Prepare the positions | 42-48 s | 0.5 s |
 | Train a small model | 13.8 s | 12.2 s |
-| **Small model, total** | **57 s** | **13 s** |
-| Train the Maia-2 model | 123 s | 117 s |
-| **Maia-2 model, total** | **165 s** | **117 s** |
+| **Small model, total** | **57-62 s** | **13 s** |
+| Train the Maia-2 model | 123 s | 117-120 s |
+| **Maia-2 model, total** | **165-168 s** | **117-121 s** |
 
 - The small model completed the pass; the times of the Maia-2 model are extrapolated from about 54,000 positions.
-  chesstensors was run twice, with results within 1%; Maia-2's pipeline once per model.
+  Each case was run two or three times, the last with `bench/train_maia2.py`.
 - With preparation and training overlapped, as in a long run, Maia-2's pipeline takes at best 43 s for the small model
-  and 123 s for its own. The gain is then 3.4 times and 5%.
+  and 123 s for its own. The gain is then about 3.4 times and 5%.
 - The GPU is the limit for the Maia-2 model: 2,700 positions per second. Its pipeline prepares about 7,400 per second
   on these 16 threads, so **it would start to hold back GPUs that train faster than that** with this much CPU.
   chesstensors delivers 1.5 million per second.
@@ -165,7 +165,7 @@ of keeping a copy of nearly every game, which had made the file 10.1 GB instead 
 
 Searches found the same games as python-chess: 11 searches over 25,000 games of Lichess 2013-01 and 6,000 of Chess960,
 with fields, opening, position, material, checkmate and stalemate. The moves and positions written as UCI, FEN and JSON
-are those of python-chess in 5,532 games, 428 of them Chess960.
+are those of python-chess in 26,000 games, 6,000 of them Chess960.
 
 Openings were compared with the codes Lichess gave to 55,676 games of 2026-11: 99.5% are equal. In all the others,
 python-chess with the same table gives our answer, so the difference is in Lichess's table or rules; which, is not
@@ -201,7 +201,7 @@ one run each:
 
 ## Next
 
-1. The training comparison on a fast GPU, with a full month of Lichess.
+1. Training on a GPU fast enough to outrun Maia-2's pipeline with its own model.
 2. If this grows into a database: splitting by a field, such as month or ECO code, instead of by number of games.
 3. Diagrams.
 
