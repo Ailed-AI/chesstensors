@@ -19,6 +19,9 @@ same games so that a program can:
 `cargo install chesstensors` installs the command, `cargo add chesstensors` adds the library to a Rust project, and
 `pip install chesstensors` installs the Python package.
 
+No games at hand? [Two months of Lichess](https://huggingface.co/datasets/Ailed-AI/lichess-chesstensors) are ready to
+download in this format: 121,332 games in 12.5 MB, or 21 million in 2.8 GB.
+
 ```console
 $ chesstensors pack lichess_db_standard_rated_2013-01.pgn.zst games.chesst
 $ chesstensors info games.chesst

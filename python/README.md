@@ -59,12 +59,17 @@ whole path in one file: it trains a small network to predict human moves, tests 
 as a UCI engine.
 
 ```console
-$ python small_model.py train games.chesst model.pt --minutes 10
+$ pip install chesstensors torch chess huggingface_hub
+$ hf download Ailed-AI/lichess-chesstensors data/lichess_standard_rated_2018-05.chesst --repo-type dataset --local-dir .
+$ python small_model.py train data/lichess_standard_rated_2018-05.chesst model.pt --minutes 10
 $ python small_model.py uci model.pt
 ```
 
-With Lichess 2018-05, ten minutes on an RTX 3060 (2.4M parameters, 17 million positions) predict 46% of the moves of
-the players in the test. It uses no search, so it is a weak opponent.
+The games come from [our dataset](https://huggingface.co/datasets/Ailed-AI/lichess-chesstensors), 2.8 GB. To try it with
+12.5 MB, use `2013-01` instead of `2018-05`; the model will be worse.
+
+With 2018-05, ten minutes on an RTX 3060 (2.4M parameters, 17 million positions) predict 46% of the moves of the
+players in the test. It uses no search, so it is a weak opponent.
 
 [examples/maia2_data.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_data.py) reproduces the training batches of
 [Maia-2](https://github.com/CSSLab/maia2), and [examples/maia2_check.py](https://github.com/Ailed-AI/chesstensors/blob/main/python/examples/maia2_check.py) compares them with

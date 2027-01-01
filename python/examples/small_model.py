@@ -1,10 +1,11 @@
 """Train a small network to predict human moves, then play against it.
 
-    pip install chesstensors torch chess
-    python -c "import chesstensors as c; c.pack('lichess_db_standard_rated_2018-05.pgn.zst', 'games.chesst')"
-    python small_model.py train games.chesst model.pt --minutes 10
+    pip install chesstensors torch chess huggingface_hub
+    hf download Ailed-AI/lichess-chesstensors data/lichess_standard_rated_2018-05.chesst --repo-type dataset --local-dir .
+    python small_model.py train data/lichess_standard_rated_2018-05.chesst model.pt --minutes 10
     python small_model.py uci model.pt      # an engine: add this command to a chess program
 
+Any other file made with chesstensors.pack works too.
 It learns from moves and ratings only, with no search: expect human-like moves, not strong ones.
 """
 
