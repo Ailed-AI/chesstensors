@@ -11,11 +11,10 @@ authors:
     given-names: Diego Armando
     affiliation: Independent Researcher
     orcid: https://orcid.org/0000-0001-8328-8991
-version: 0.1.1
+version: 0.1.2
 date-released: 2026-12-31
-license:
-  - MIT
-  - Apache-2.0
+# Also available under Apache-2.0. Zenodo rejects a list here.
+license: MIT
 repository-code: https://github.com/Ailed-AI/chesstensors
 keywords:
   - chess

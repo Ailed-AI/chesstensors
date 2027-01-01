@@ -200,7 +200,7 @@ If you use chesstensors in your work, please cite it. GitHub offers this under "
   author  = {Resendez Prado, Diego Armando},
   title   = {chesstensors: an open binary format and library for large collections of chess games},
   year    = {2026},
-  version = {0.1.1},
+  version = {0.1.2},
   url     = {https://github.com/Ailed-AI/chesstensors}
 }
 ```
