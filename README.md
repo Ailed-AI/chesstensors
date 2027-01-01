@@ -1,5 +1,7 @@
 # chesstensors
 
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25855786-blue)](https://doi.org/10.5281/zenodo.25855786)
+
 An open binary format, Rust library and Python package for large collections of chess games: searchable without
 scanning text, readable as arrays, and convertible to and from PGN.
 
@@ -201,11 +203,14 @@ If you use chesstensors in your work, please cite it. GitHub offers this under "
   title   = {chesstensors: an open binary format and library for large collections of chess games},
   year    = {2026},
   version = {0.1.2},
+  publisher = {Zenodo},
+  doi     = {10.5281/zenodo.25855786},
   url     = {https://github.com/Ailed-AI/chesstensors}
 }
 ```
 
-State the version you used, and for the published games also the file and its SHA-256. Please credit the
+This DOI stands for all versions and leads to the latest; [Zenodo](https://doi.org/10.5281/zenodo.25855786) lists one for
+each. State the version you used, and for the published games also the file and its SHA-256. Please credit the
 [Lichess database](https://database.lichess.org/) too: the games are theirs.
 
 Questions, corrections and contributions are welcome in the

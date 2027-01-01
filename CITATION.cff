@@ -15,6 +15,10 @@ version: 0.1.2
 date-released: 2026-12-31
 # Also available under Apache-2.0. Zenodo rejects a list here.
 license: MIT
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25855786
+    description: All versions. Zenodo also gives each version its own.
 repository-code: https://github.com/Ailed-AI/chesstensors
 keywords:
   - chess
